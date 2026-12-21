@@ -1,0 +1,43 @@
+pipeline {
+  agent { label 'printdrill-windows' }
+  environment { GIT_CONFIG_COUNT = '0' }
+  options {
+    disableConcurrentBuilds()
+    skipDefaultCheckout(true)
+    timeout(time: 20, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '15'))
+  }
+  triggers { pollSCM('H/5 * * * *') }
+  stages {
+    stage('Checkout main') {
+      steps {
+        script {
+          def checkoutInfo = git branch: 'main', url: 'https://github.com/DEBJITTECH/printdrill.git'
+          env.REVISION = checkoutInfo.GIT_COMMIT
+          env.IMAGE = "printdrill:${env.REVISION.take(12)}-b${env.BUILD_NUMBER}"
+        }
+      }
+    }
+    stage('Unit tests') {
+      steps {
+        bat '''
+          if not exist ci-input mkdir ci-input
+          copy /Y "%DESK_TOOLS%\\Test.Dockerfile" ci-input\\Dockerfile >nul || exit /b 1
+          for %%f in (app.py index.html requirements.txt dev.txt test_app.py) do copy /Y "%%f" ci-input\\ >nul || exit /b 1
+          docker build -t printdrill-unit:local ci-input || exit /b 1
+          docker run --rm --network none printdrill-unit:local
+        '''
+      }
+    }
+    stage('Build image') {
+      steps {
+        bat 'docker build --label org.opencontainers.image.revision=%REVISION% -t %IMAGE% .'
+      }
+    }
+    stage('Deploy and verify ticket') {
+      steps {
+        bat 'powershell.exe -NoProfile -NonInteractive -File "%DESK_TOOLS%\\Deploy.ps1" -Image %IMAGE%'
+      }
+    }
+  }
+}

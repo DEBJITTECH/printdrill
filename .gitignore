@@ -10,3 +10,13 @@ coverage.xml
 *.tfplan
 *.pem
 trivy.json
+
+# Local Jenkins runtime and credentials
+*.key
+agent.jar
+agent.pid
+agent.err
+agent.out
+printdrill-first-login
+jenkins_home/
+.kube/

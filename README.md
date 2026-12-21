@@ -6,11 +6,11 @@
 
 A class submits 20 print jobs. The printer worker stops. The desk still accepts requests, MongoDB still answers, and every new ticket sits in the queue. PrintDrill lets you reproduce that incident on a laptop, detect it with Prometheus and measure recovery with one or two workers.
 
-[Learning guide](GUIDE.md) · [Incident report](INCIDENT.md) · [AWS exercise](CLOUD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Kubernetes and Jenkins](#kubernetes-and-jenkins-on-windows) · [Windows runbook](desktop/README.md) · [Learning guide](GUIDE.md) · [Incident report](INCIDENT.md) · [AWS exercise](CLOUD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ![Campus print desk showing the API online and 40 completed jobs](docs/images/desk.png)
 
-## Run it locally
+## Quick start with Docker Compose
 
 You need Git, Docker with Linux containers and Compose v2 or newer. The Docker path requires no cloud account, printer or API key. Use only synthetic jobs on a private machine.
 
@@ -32,7 +32,7 @@ Open the [desk](http://127.0.0.1:8080), click **Send one job** and watch **Print
 
 Stop with `docker compose stop`. Resume with `docker compose start`. Running `docker compose down` removes containers but retains named volumes. Adding `-v` erases the lab's jobs and metric history.
 
-## Architecture
+## Docker Compose architecture
 
 ![Browser posts jobs to Flask. MongoDB stores them. Independent workers update queued documents. Prometheus scrapes Flask and Grafana queries Prometheus.](docs/images/architecture.svg)
 
@@ -43,7 +43,102 @@ Stop with `docker compose stop`. Resume with `docker compose start`. Running `do
 
 The worker simulates completion. It never contacts printer hardware. Page count does not change processing time. Repeating a POST creates a new ticket. A physical printing service would need idempotency keys, a claim timeout, retry limits and reconciliation with the device.
 
-## Reproduce the incident
+## Kubernetes and Jenkins on Windows
+
+This is the working Docker Desktop deployment. The [Windows runbook](desktop/README.md) covers installation, restarting after a reboot, scaling, troubleshooting and rollback. **Already installed?** Start Docker Desktop and run `.\desktop\Resume.ps1` in PowerShell from the repo root.
+
+| Lab | Application | Where to look for evidence |
+|---|---|---|
+| Docker Desktop Kubernetes | [Desk on 8081](http://127.0.0.1:8081/) | [Jenkins on 8090](http://127.0.0.1:8090/job/PrintDrill/), [pod metrics](http://127.0.0.1:8081/metrics), kubectl logs |
+| Docker Compose | [Desk on 8080](http://127.0.0.1:8080/) | [Grafana on 3000](http://127.0.0.1:3000/d/printdrill), [Prometheus on 9090](http://127.0.0.1:9090/alerts) |
+
+These links open services on your machine. The two installations have independent queues and MongoDB storage. Compose monitoring tracks the Compose app only.
+
+### Runtime architecture
+
+![Local browser traffic reaches an API pod through port forwarding. Both the API and worker talk to a MongoDB Service backed by a pod and a persistent volume.](docs/images/kubernetes.svg)
+
+The [application manifests](k8s/app.yaml) run two Deployments from one image. The API accepts tickets and the worker processes them. The [MongoDB manifest](lab/mongo.yaml) separates storage from pod lifetime. The API's readiness probe checks the database, while its liveness probe checks the web process. Neither tells you whether the worker is completing tickets.
+
+### 1. Prepare the cluster
+
+On a fresh machine install Git for Windows, Docker Desktop with Linux containers, kubectl and Java 21. Enable Docker Desktop Kubernetes with the **kubeadm** provisioner. Clone this repository and run the following from its root in PowerShell. Use a dedicated local cluster. The sample MongoDB instance has no password.
+
+```powershell
+kubectl --context docker-desktop get nodes
+kubectl --context docker-desktop get storageclass
+kubectl --context docker-desktop create namespace printdrill
+```
+
+Wait for a Ready node and a default storage class. The explicit context keeps commands on Docker Desktop even if your usual cluster is Minikube. Skip resource creation if your lab already exists.
+
+### 2. Deploy the database, API and worker
+
+```powershell
+kubectl --context docker-desktop -n printdrill create secret generic database --from-literal=uri=mongodb://mongo:27017
+kubectl --context docker-desktop -n printdrill apply -f lab/mongo.yaml
+kubectl --context docker-desktop -n printdrill rollout status deployment/mongo --timeout=150s
+docker build -t printdrill:first .
+.\desktop\Deploy.ps1 -Image printdrill:first
+kubectl --context docker-desktop -n printdrill get deployments,pods,services,pvc
+```
+
+[Deploy.ps1](desktop/Deploy.ps1) renders Kustomize manifests, injects the local tag, updates the two workloads and waits for rollout. The [smoke test](desktop/check.py) posts one job to the internal API Service, then checks that **the same ticket ID** reaches the printed state in MongoDB. Expect three ready Deployments and a bound 1 GiB claim. The local image stays on Docker Desktop.
+
+### 3. Connect Jenkins
+
+![GitHub main is polled by Jenkins. A Windows agent tests and builds the app, applies Kubernetes manifests and verifies one ticket.](docs/images/jenkins.svg)
+
+**Trust boundary** — the Windows agent runs with your Docker and Kubernetes permissions. Review the [desktop pipeline](desktop/Jenkinsfile) and bootstrap scripts first. If you fork this project, point the Git URL in that pipeline to your own trusted main branch before starting Jenkins. Keep the controller on loopback and never give this agent untrusted pull requests.
+
+```powershell
+docker pull jenkins/jenkins:lts-jdk21
+docker run --rm -v printdrill_jenkins_home:/var/jenkins_home jenkins/jenkins:lts-jdk21 jenkins-plugin-cli --plugin-download-directory /var/jenkins_home/plugins --plugins workflow-aggregator git --latest true
+.\desktop\Resume.ps1
+```
+
+Wait for plugin installation to finish before running Resume. The [controller](desktop/Start-Controller.ps1) schedules the job, a [Windows agent](desktop/Start-Agent.ps1) executes builds, and [Forward.ps1](desktop/Forward.ps1) connects localhost to the Kubernetes API workload. Follow the [private first-login instructions](desktop/README.md#1-use-the-running-lab). The first build queues automatically. Later, choose **Build Now** or merge a reviewed commit to main. Jenkins polls for changes every five minutes.
+
+### 4. Read the build and verify the release
+
+| Stage | What happens | Evidence |
+|---|---|---|
+| Checkout main | Git fetches the revision | Commit SHA in the console |
+| Unit tests | A disposable test container runs without network access | Eight passing tests in the recorded run |
+| Build image | Docker tags the application using the short SHA and build number | A unique local tag for both workloads |
+| Deploy and verify ticket | Kubernetes rolls out the image and the API receives a synthetic job | Ticket confirmation followed by SUCCESS |
+
+![Jenkins build 2 succeeded in 57 seconds for revision bc2cbe3659c7 on main](docs/images/jenkins-run.png)
+
+Build **#2** deployed `printdrill:bc2cbe3659c7-b2`. The desk below shows the two tickets from the initial manual deployment and the Jenkins deployment. Your counters will increase on subsequent runs.
+
+![Kubernetes desk after two smoke tests with no jobs waiting and two printed](docs/images/kubernetes-desk.png)
+
+```powershell
+kubectl --context docker-desktop -n printdrill get deployments -o wide
+Invoke-RestMethod http://127.0.0.1:8081/stats
+kubectl --context docker-desktop -n printdrill logs deployment/worker --tail=10
+```
+
+A failed test stops delivery. If rollout or ticket verification fails, the deployment script attempts to restore previously deployed image tags. It cannot undo database changes. See the [recovery section](desktop/README.md#7-roll-back-and-troubleshoot) for manual checks.
+
+### 5. Practice a worker outage
+
+On an idle lab, scale the worker to zero, then submit a class of 20 at **port 8081**. Check that readiness still succeeds while the queue grows. Restore two workers and watch the queue drain. Return to one after the drill.
+
+```powershell
+kubectl --context docker-desktop -n printdrill scale deployment/worker --replicas=0
+# Wait for the worker to stop, then submit the batch in the browser.
+Invoke-RestMethod http://127.0.0.1:8081/ready
+Invoke-RestMethod http://127.0.0.1:8081/stats
+kubectl --context docker-desktop -n printdrill scale deployment/worker --replicas=2
+# Wait for queued to reach zero before restoring the original replica count.
+kubectl --context docker-desktop -n printdrill scale deployment/worker --replicas=1
+```
+
+The [Linux Jenkinsfile](Jenkinsfile) is a separate SonarQube and Trivy exercise. The Windows job reads its definition from the local desktop folder at controller startup. It checks out application code and manifests from GitHub. Pull changes to the desktop scripts locally and restart the controller to refresh its definition.
+
+## Reproduce the incident with Docker Compose
 
 Start with an empty queue and a minute of baseline metrics. Open two terminals in the repo. Avoid other submissions during the trial.
 
@@ -96,22 +191,7 @@ python -m venv .venv
 .venv/bin/python -m pytest -q
 ```
 
-The unit suite uses a mock database. [GitHub Actions](.github/workflows/ci.yml) adds a real MongoDB integration check. The other deployment paths are guided exercises, separate from the tested local Compose stack.
-
-```mermaid
-flowchart LR
-  PR[Pull request] --> CI[GitHub Actions]
-  CI --> Tests[Unit tests and Docker build]
-  Tests --> Check[MongoDB integration check]
-  Source[Trusted branch] --> Jenkins[Optional Jenkins pipeline]
-  Jenkins --> Gate[SonarQube gate]
-  Gate --> Scan[Docker build and Trivy]
-  Scan -. Manual publish .-> Registry[Image registry]
-  Registry -. Commit image tag .-> Git[Kustomize in Git]
-  Git --> Argo[Manual Argo CD sync]
-  Argo --> K8s[Kubernetes]
-  TF[Optional Terraform] --> AWS[AWS EKS and ECR]
-```
+The unit suite uses a mock database. [GitHub Actions](.github/workflows/ci.yml) adds a real MongoDB integration check. The Windows Jenkins job runs independently of GitHub Actions. The following extensions require separate setup.
 
 | Exercise | Files and scope |
 |---|---|
@@ -123,6 +203,6 @@ flowchart LR
 
 ## Boundaries and project policies
 
-The local stack has no end-user authentication, TLS or per-user isolation. It uses a single MongoDB instance and scans the collection for metrics. Keep it private. Do not put student information, real files or credentials in this lab.
+The print desk has no end-user authentication, TLS or per-user isolation. It uses a single MongoDB instance and scans the collection for metrics. Keep it private. Do not put student information, real files or credentials in this lab.
 
 Original project files are available under the [MIT License](LICENSE). See [third-party notices](THIRD_PARTY.md), [data handling](PRIVACY.md), [security reporting](SECURITY.md), [contribution rules](CONTRIBUTING.md) and [community standards](CODE_OF_CONDUCT.md).

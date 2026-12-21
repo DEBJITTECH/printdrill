@@ -1,6 +1,6 @@
 # Third-party notices
 
-The [MIT license](LICENSE) applies to original PrintDrill material. Other projects retain their own copyrights, licenses and trademarks. References to tools do not imply endorsement. The dashboard screenshot shows the Grafana interface with synthetic PrintDrill measurements.
+The [MIT license](LICENSE) applies to original PrintDrill material. Other projects retain their own copyrights, licenses and trademarks. References to tools do not imply endorsement. The Jenkins screenshot shows a local build in the [Jenkins](https://www.jenkins.io/project/license/) interface. The dashboard screenshot shows the Grafana interface with synthetic PrintDrill measurements.
 
 ## Direct Python dependencies
 
