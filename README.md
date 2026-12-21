@@ -6,7 +6,7 @@
 
 A class submits 20 print jobs. The printer worker stops. The desk still accepts requests, MongoDB still answers, and every new ticket sits in the queue. PrintDrill lets you reproduce that incident on a laptop, detect it with Prometheus and measure recovery with one or two workers.
 
-[Kubernetes and Jenkins](#kubernetes-and-jenkins-on-windows) · [Windows runbook](desktop/README.md) · [Learning guide](GUIDE.md) · [Incident report](INCIDENT.md) · [AWS exercise](CLOUD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+[Kubernetes and Jenkins](#kubernetes-and-jenkins-on-windows) · [Kubernetes monitoring](#kubernetes-monitoring) · [Windows runbook](desktop/README.md) · [Learning guide](GUIDE.md) · [Incident report](INCIDENT.md) · [AWS exercise](CLOUD.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ![Campus print desk showing the API online and 40 completed jobs](docs/images/desk.png)
 
@@ -49,7 +49,7 @@ This is the working Docker Desktop deployment. The [Windows runbook](desktop/REA
 
 | Lab | Application | Where to look for evidence |
 |---|---|---|
-| Docker Desktop Kubernetes | [Desk on 8081](http://127.0.0.1:8081/) | [Jenkins on 8090](http://127.0.0.1:8090/job/PrintDrill/), [pod metrics](http://127.0.0.1:8081/metrics), kubectl logs |
+| Docker Desktop Kubernetes | [Desk on 8081](http://127.0.0.1:8081/) | [Jenkins on 8090](http://127.0.0.1:8090/job/PrintDrill/), [Grafana on 3001](http://127.0.0.1:3001/), [Prometheus on 9091](http://127.0.0.1:9091/targets) |
 | Docker Compose | [Desk on 8080](http://127.0.0.1:8080/) | [Grafana on 3000](http://127.0.0.1:3000/d/printdrill), [Prometheus on 9090](http://127.0.0.1:9090/alerts) |
 
 These links open services on your machine. The two installations have independent queues and MongoDB storage. Compose monitoring tracks the Compose app only.
@@ -137,6 +137,65 @@ kubectl --context docker-desktop -n printdrill scale deployment/worker --replica
 ```
 
 The [Linux Jenkinsfile](Jenkinsfile) is a separate SonarQube and Trivy exercise. The Windows job reads its definition from the local desktop folder at controller startup. It checks out application code and manifests from GitHub. Pull changes to the desktop scripts locally and restart the controller to refresh its definition.
+
+## Kubernetes monitoring
+
+[Step-by-step monitoring guide](monitoring/README.md) · [Dashboard JSON](monitoring/dashboards/) · [Alert definitions](monitoring/rules.yml) · [Rule tests](monitoring/rules.test.yml)
+
+**Can the cluster be healthy while the application fails to deliver?** In the recorded drill, the node stayed Ready and the API accepted 20 tickets while no worker was available. The dashboards show how to distinguish infrastructure health from application progress.
+
+```mermaid
+flowchart LR
+  K[Kubernetes API] --> S[kube-state-metrics]
+  N[Docker Desktop Linux node] --> E[Node Exporter]
+  S -->|workload state| P[Prometheus]
+  E -->|CPU and memory| P
+  A[PrintDrill API] -->|queue metrics| P
+  P -->|PromQL results| G[Grafana • 3001]
+  P -->|firing alerts| M[Alertmanager • 9094]
+  P --> V[2 GiB persistent claim]
+```
+
+### 1. Install on the single-node Docker Desktop cluster
+
+Deploy PrintDrill first. Use a dedicated lab cluster with a default StorageClass. From PowerShell at the repository root run the following commands. The [installer](monitoring/Install.ps1) explicitly selects docker-desktop and deploys five components into monitoring.
+
+```powershell
+.\monitoring\Install.ps1
+kubectl --context docker-desktop -n monitoring get pods,svc,pvc
+```
+
+After a Windows restart, use `.\monitoring\Start.ps1` to reconnect the three loopback ports. These services are for a private lab. Grafana permits anonymous viewing and Alertmanager has no external receiver.
+
+### 2. Verify collection and open Grafana
+
+Allow at least one minute for initial samples, then run `.\monitoring\Verify.ps1`. It checks the five [Prometheus targets](http://127.0.0.1:9091/targets), rule evaluation health, the 16 dashboard queries and the Alertmanager API.
+
+Open [Cluster health](http://127.0.0.1:3001/d/pd-cluster/printdrill-7c-cluster-health) to inspect the node, namespaces, storage claims, CPU, memory and scrape times. These CPU and memory panels measure Docker Desktop's Linux environment.
+
+![Grafana cluster dashboard with one Ready node, 17 Running pods and three bound claims](docs/images/k8s-cluster.png)
+
+### 3. Test worker and queue alerts
+
+Follow the [controlled drill](monitoring/README.md#5-run-a-controlled-incident) when the queue is empty. Stop the worker, submit 20 synthetic jobs at port 8081 and inspect [Prometheus alerts](http://127.0.0.1:9091/alerts). The script restores the worker in a finally block.
+
+| Signal | What it means |
+|---|---|
+| PrintWorkerStopped | No available worker for 30 seconds, even if the API is healthy |
+| PrintQueueStalled | More than five waiting jobs with no recent completions, held for 20 seconds |
+| PrintAPIDown | Prometheus cannot scrape the PrintDrill API for 30 seconds |
+
+Six additional rules cover missing monitoring targets, node readiness, replica shortfalls, repeated container restarts, CPU and memory. The [threshold table](monitoring/README.md#4-understand-the-thresholds) explains the first check for each alert.
+
+![Alertmanager receiving PrintQueueStalled and PrintWorkerStopped during the live drill](docs/images/k8s-alerts.png)
+
+### 4. Confirm recovery
+
+Open [Queue recovery](http://127.0.0.1:3001/d/pd-queue/printdrill-7c-queue-recovery). In the captured run, the completed count rose from 3 to 23, the waiting count returned to zero and both alerts cleared. [Alertmanager](http://127.0.0.1:9094/#/alerts) shows current alerts. Grafana retains the timeline through Prometheus history.
+
+![Grafana showing the worker outage, 20 queued jobs, two firing alerts and a complete recovery](docs/images/k8s-queue.png)
+
+These dashboards use Kubernetes data. The following exercise uses the original Compose environment on separate ports.
 
 ## Reproduce the incident with Docker Compose
 

@@ -1,0 +1,35 @@
+rule_files: [rules.yml]
+evaluation_interval: 10s
+tests:
+  - name: A queue with no progress fires an alert after the hold
+    interval: 10s
+    input_series:
+      - series: 'printdrill_queued'
+        values: '20+0x8'
+      - series: 'printdrill_printed'
+        values: '3+0x5 4 5 6'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: PrintQueueStalled
+        exp_alerts: []
+      - eval_time: 50s
+        alertname: PrintQueueStalled
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Waiting jobs without completions
+              description: Inspect worker replicas, worker logs and MongoDB before restarting workers.
+      - eval_time: 70s
+        alertname: PrintQueueStalled
+        exp_alerts: []
+  - name: Idle workers do not imply a queue stall
+    interval: 10s
+    input_series:
+      - series: 'printdrill_queued'
+        values: '0+0x8'
+      - series: 'printdrill_printed'
+        values: '8+0x8'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PrintQueueStalled
+        exp_alerts: []

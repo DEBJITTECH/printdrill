@@ -1,0 +1,68 @@
+groups:
+- name: printdrill
+  rules:
+  - alert: PrintQueueStalled
+    expr: printdrill_queued > 5 and changes(printdrill_printed[30s]) == 0 and count_over_time(printdrill_printed[30s]) >= 3
+    for: 20s
+    labels: {severity: warning}
+    annotations:
+      summary: Waiting jobs without completions
+      description: Inspect worker replicas, worker logs and MongoDB before restarting workers.
+  - alert: PrintAPIDown
+    expr: up{job="printdrill"} == 0 or absent(up{job="printdrill"})
+    for: 30s
+    labels: {severity: critical}
+    annotations:
+      summary: PrintDrill metrics unavailable
+      description: Check API readiness, the Service endpoints and MongoDB connectivity.
+  - alert: PrintWorkerStopped
+    expr: kube_deployment_status_replicas_available{namespace="printdrill",deployment="worker"} == 0 or absent(kube_deployment_status_replicas_available{namespace="printdrill",deployment="worker"})
+    for: 30s
+    labels: {severity: warning}
+    annotations:
+      summary: No available print workers
+      description: Check whether the worker was intentionally scaled down and inspect its rollout.
+- name: cluster
+  rules:
+  - alert: MonitoringTargetDown
+    expr: up{job!="printdrill"} == 0
+    for: 1m
+    labels: {severity: warning}
+    annotations:
+      summary: '{{ $labels.job }} scrape is failing'
+      description: Inspect the target Service, pod logs and Prometheus Targets page.
+  - alert: NodeNotReady
+    expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+    for: 1m
+    labels: {severity: critical}
+    annotations:
+      summary: '{{ $labels.node }} is not ready'
+      description: Check Docker Desktop and describe the affected node.
+  - alert: DeploymentShortfall
+    expr: kube_deployment_spec_replicas{namespace=~"printdrill|monitoring"} > kube_deployment_status_replicas_available
+    for: 2m
+    labels: {severity: warning}
+    annotations:
+      summary: '{{ $labels.namespace }}/{{ $labels.deployment }} has too few replicas'
+      description: Inspect pod events, scheduling and readiness probes.
+  - alert: FrequentRestarts
+    expr: increase(kube_pod_container_status_restarts_total[10m]) >= 3
+    for: 30s
+    labels: {severity: warning}
+    annotations:
+      summary: '{{ $labels.pod }} is restarting repeatedly'
+      description: Inspect previous container logs and resource limits.
+  - alert: NodeCPUHigh
+    expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[2m]))) > 85
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: Node CPU above 85 percent
+      description: Inspect busy workloads and Docker Desktop resource allocation.
+  - alert: NodeMemoryHigh
+    expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+    for: 5m
+    labels: {severity: warning}
+    annotations:
+      summary: Node memory above 90 percent
+      description: Check memory pressure, pod limits and available VM memory.

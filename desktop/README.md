@@ -138,7 +138,7 @@ kubectl --context docker-desktop -n printdrill logs -l app=worker --prefix --tai
 Invoke-RestMethod http://127.0.0.1:8081/stats
 ```
 
-Wait for queued to reach zero. Confirm printed increased by 20. Restore one worker with `kubectl --context docker-desktop -n printdrill scale deployment/worker --replicas=1`. The previous Grafana dashboard on port 3000 and Prometheus on 9090 still monitor Compose. Use [Kubernetes metrics](http://127.0.0.1:8081/metrics) here. Cluster monitoring and HPA are optional later exercises.
+Wait for queued to reach zero. Confirm printed increased by 20. Restore one worker with `kubectl --context docker-desktop -n printdrill scale deployment/worker --replicas=1`. The previous Grafana dashboard on port 3000 and Prometheus on 9090 still monitor Compose. Use [Kubernetes metrics](http://127.0.0.1:8081/metrics) here. Use the [Kubernetes monitoring guide](../monitoring/README.md) for the separate dashboards on port 3001 and Alertmanager on 9094. HPA remains optional.
 
 ## 7. Roll back and troubleshoot
 

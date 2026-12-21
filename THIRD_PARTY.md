@@ -21,6 +21,7 @@ Compose downloads images separately. The repository does not bundle the image bi
 
 - [MongoDB Community Server](https://www.mongodb.com/legal/licensing/server-side-public-license/faq) uses SSPL terms. Review these before providing a database service to others.
 - [Grafana OSS](https://grafana.com/licensing/) uses AGPL terms. Review corresponding source obligations for modifications and distribution.
+- The Kubernetes stack also references [Alertmanager](https://github.com/prometheus/alertmanager), [Node Exporter](https://github.com/prometheus/node_exporter) and [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics). These projects use Apache-2.0.
 - [Prometheus](https://github.com/prometheus/prometheus/blob/main/LICENSE) uses Apache-2.0.
 - [Python](https://docs.python.org/3/license.html), its base operating system and system packages have separate notices. [Docker Desktop](https://www.docker.com/legal/docker-subscription-service-agreement/) has separate subscription terms.
 - Optional tools and services including [Terraform](https://www.hashicorp.com/en/license), AWS, Kubernetes, Helm, Jenkins, SonarQube, Argo CD, GitHub Actions, Trivy and their plugins, modules and providers have independent terms. Review the version and edition you use.

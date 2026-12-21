@@ -99,7 +99,9 @@ Open http://127.0.0.1:8081. In a second terminal use `kubectl -n printdrill scal
 
 Install [Metrics Server](https://github.com/kubernetes-sigs/metrics-server) if needed. Once `kubectl top pods -n printdrill` works, apply `kubectl -n printdrill apply -f lab/hpa.yaml` and watch `kubectl get hpa -n printdrill -w`. API CPU scaling is separate from worker throughput. Explain why a stalled queue can occur with low API CPU. As a stretch exercise, use KEDA with a Prometheus queue-depth query to scale workers.
 
-For a larger local cluster with Helm, install kube-prometheus-stack. This is separate from Compose monitoring.
+For Docker Desktop, follow the [standalone Kubernetes monitoring lab](monitoring/README.md). It includes two Grafana dashboards, Alertmanager and a worker outage exercise.
+
+**Alternative for a separate cluster only.** The following Helm exercise uses Prometheus Operator and the same monitoring namespace and ports. Skip it if you installed the standalone stack.
 
 ```powershell
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts

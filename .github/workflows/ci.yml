@@ -16,6 +16,11 @@ jobs:
     - run: pip install -r dev.txt
     - run: python -m pytest --cov=app --cov-report=term --cov-report=xml
     - run: docker compose config --quiet && docker build -t printdrill:ci .
+    - name: Validate monitoring configuration and queue alert behavior
+      run: |
+        docker run --rm --network none -v "$PWD/monitoring:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v3.5.1 check config /etc/prometheus/prometheus.yml
+        docker run --rm --network none -v "$PWD/monitoring:/checks:ro" -w /checks --entrypoint /bin/promtool prom/prometheus:v3.5.1 test rules rules.test.yml
+        docker run --rm --network none -v "$PWD/monitoring:/checks:ro" --entrypoint /bin/amtool prom/alertmanager:v0.28.1 check-config /checks/alertmanager.yml
     - name: Integration check with real MongoDB
       run: |
         docker compose up -d api worker
