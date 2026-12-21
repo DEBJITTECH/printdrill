@@ -1,0 +1,12 @@
+groups:
+- name: drill
+  rules:
+  - alert: QueueStalled
+    expr: printdrill_queued > 5 and changes(printdrill_printed[30s]) == 0
+    for: 15s
+    labels: {severity: warning}
+    annotations:
+      summary: "Jobs waiting without completions. Check worker and database."
+  - alert: DeskUnavailable
+    expr: up{job="desk"} == 0
+    for: 15s

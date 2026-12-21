@@ -1,0 +1,167 @@
+{
+  "title": "PrintDrill • Queue recovery",
+  "uid": "printdrill",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Waiting",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "printprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "printdrill_queued",
+          "legendFormat": "Waiting"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Printed",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "printprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "printdrill_printed",
+          "legendFormat": "Printed"
+        }
+      ],
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "API reachable",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "printprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"desk\"}",
+          "legendFormat": "API reachable"
+        }
+      ],
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Queue depth over time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "printprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "printdrill_queued",
+          "legendFormat": "Queue depth over time"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Jobs completed per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "printprom"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "clamp_min(delta(printdrill_printed[1m]),0)",
+          "legendFormat": "Jobs completed per minute"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

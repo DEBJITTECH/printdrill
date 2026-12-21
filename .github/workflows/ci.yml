@@ -1,0 +1,31 @@
+name: printdrill
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - run: pip install -r dev.txt
+    - run: python -m pytest --cov=app --cov-report=term --cov-report=xml
+    - run: docker compose config --quiet && docker build -t printdrill:ci .
+    - name: Integration check with real MongoDB
+      run: |
+        docker compose up -d
+        curl -fsS --retry 20 --retry-connrefused --retry-delay 2 http://localhost:8080/ready
+        curl -fsS -H 'Content-Type: application/json' -d '{"pages":2}' http://localhost:8080/jobs
+        for i in {1..15}; do
+          if curl -fsS http://localhost:8080/stats | jq -e '.printed == 1'; then exit 0; fi
+          sleep 2
+        done
+        docker compose logs
+        exit 1
+    - if: always()
+      run: docker compose down -v

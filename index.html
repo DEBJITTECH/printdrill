@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintDrill | Campus print lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ec;color:#123e36;font:17px system-ui}
+main{max-width:760px;margin:8vh auto;padding:24px}header,footer{display:flex;justify-content:space-between;gap:1em;flex-wrap:wrap;font: bold 13px monospace;letter-spacing:.08em}
+h1{font-size:clamp(42px,9vw,78px);letter-spacing:-.065em;margin:40px 0 4px}
+section{display:flex;margin:36px 0 24px;gap:12px}article{flex:1;padding:6%;border-radius:18px;background:#ffce71}article+article{background:#b9e8cb}
+strong{display:block;font-size:clamp(40px,9vw,78px);font-variant-numeric:tabular-nums}
+button{border:0;padding:16px 21px;margin:4px 4px 4px 0;background:#123e36;color:white;font:inherit;border-radius:10px;cursor:pointer}
+button+button{background:#dfe7de;color:inherit}footer{border-top:1px dashed;padding-top:20px;margin-top:32px}a{color:inherit}
+</style><main><header>PRINTDRILL / LAB 01 <span id="status">CONNECTING</span></header>
+<h1>Campus print desk</h1>Simulated jobs only. Each worker completes one job every two seconds.
+<section><article>Waiting<strong id="queued">–</strong></article><article>Printed<strong id="printed">–</strong></article></section>
+<button onclick="sendJobs(1)">Send one job</button><button onclick="sendJobs(20)">Simulate a class of 20</button>
+<p id="notice" role="status">Send a batch and watch the queue drain.</p>
+<footer><span>REFRESHES EVERY SECOND</span><a href="/metrics">VIEW METRICS ↗</a></footer></main>
+<script>
+const el=id=>document.getElementById(id)
+async function tick(){
+ try{const r=await fetch('/stats');if(!r.ok) throw Error()
+ const data=await r.json()
+ for(const key of ['printed','queued']) el(key).textContent=data[key]
+ el('status').textContent='API ONLINE'
+ }catch{el('status').textContent='OFFLINE · STALE COUNTS'}
+}
+async function sendJobs(n){
+ let accepted=0
+ for(let i=0;i<n;i++){
+ try{const r=await fetch('/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"pages":2}'})
+ if(r.ok) accepted++}catch{}
+ }
+ el('notice').textContent=accepted+' of '+n+' jobs acknowledged.'
+ tick()
+}
+tick();setInterval(tick,1000)
+</script></html>

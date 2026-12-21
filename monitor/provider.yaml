@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+- name: PrintDrill
+  type: file
+  options:
+    path: /var/lib/grafana/dashboards

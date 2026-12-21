@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: printdrill
+  labels: {release: obs}
+spec:
+  selector:
+    matchLabels: {app: api}
+  endpoints:
+  - port: http
+    interval: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: printdrill
+  labels: {release: obs}
+spec:
+  groups:
+  - name: queue
+    rules:
+    - alert: PrintQueueStalled
+      expr: max(printdrill_queued{namespace="printdrill"}) > 5 and changes((max(printdrill_printed{namespace="printdrill"}))[1m:10s]) == 0
+      for: 30s
+      labels: {severity: warning}
+      annotations:
+        summary: "Check worker replicas and Mongo connectivity"
