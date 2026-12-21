@@ -1,5 +1,7 @@
 # PrintDrill on Docker Desktop Kubernetes with Jenkins
 
+For daily use of the complete installed lab, see the [single start and stop script](../OPERATIONS.md). The component-specific steps below cover setup and troubleshooting.
+
 A Windows lab for learning how a Git commit becomes a running service. All commands use PowerShell. Run them from the PrintDrill repository root, the folder containing app.py, k8s, lab and desktop. This guide and its companion scripts live in desktop. Keep that directory in place because Jenkins mounts it read-only.
 
 ## 1. Use the running lab

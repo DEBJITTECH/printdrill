@@ -10,6 +10,26 @@ A class submits 20 print jobs. The printer worker stops. The desk still accepts 
 
 ![Campus print desk showing the API online and 40 completed jobs](docs/images/desk.png)
 
+## Start and stop the complete Windows lab
+
+Already set up Docker Desktop Kubernetes, Jenkins and monitoring? Open PowerShell in this repository and use [PrintDrill.ps1](PrintDrill.ps1). Keep the desktop and monitoring folders with it. For first-time installation, prerequisites and troubleshooting, see the [step-by-step operations guide](OPERATIONS.md).
+
+| Command | What it does |
+|---|---|
+| `.\PrintDrill.ps1 start` | Starts Docker Desktop if needed, resumes Compose, Kubernetes, Jenkins and monitoring, and checks local endpoints. |
+| `.\PrintDrill.ps1 status` | Inspects containers, Deployments, endpoints and local helpers without starting Docker. |
+| `.\PrintDrill.ps1 stop` | Stops PrintDrill and its monitoring workloads while leaving Docker Desktop running. |
+| `.\PrintDrill.ps1 stop -StopDockerDesktop` | Also shuts down Docker Desktop. This interrupts unrelated Docker workloads too. |
+
+**Daily workflow**
+
+1. Run `.\PrintDrill.ps1 start`. Wait for the readiness checks to finish.
+2. Open the [Kubernetes desk](http://127.0.0.1:8081/), [Jenkins](http://127.0.0.1:8090/job/PrintDrill/) or [Grafana](http://127.0.0.1:3001/).
+3. Run `.\PrintDrill.ps1 status` to inspect the lab. Use `.\monitoring\Verify.ps1` for deeper monitoring checks.
+4. Run one of the two stop commands. Both retain the databases, Jenkins history and monitoring volumes. The next start brings stopped Deployments back with one replica.
+
+For a smaller first exercise, start only Compose below.
+
 ## Quick start with Docker Compose
 
 You need Git, Docker with Linux containers and Compose v2 or newer. The Docker path requires no cloud account, printer or API key. Use only synthetic jobs on a private machine.
@@ -45,7 +65,7 @@ The worker simulates completion. It never contacts printer hardware. Page count 
 
 ## Kubernetes and Jenkins on Windows
 
-This is the working Docker Desktop deployment. The [Windows runbook](desktop/README.md) covers installation, restarting after a reboot, scaling, troubleshooting and rollback. **Already installed?** Start Docker Desktop and run `.\desktop\Resume.ps1` in PowerShell from the repo root.
+This is the working Docker Desktop deployment. The [Windows runbook](desktop/README.md) covers installation, restarting after a reboot, scaling, troubleshooting and rollback. **Already installed the full lab?** Use [the daily start and stop commands](#start-and-stop-the-complete-windows-lab).
 
 | Lab | Application | Where to look for evidence |
 |---|---|---|

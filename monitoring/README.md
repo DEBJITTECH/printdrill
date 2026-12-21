@@ -1,5 +1,7 @@
 # Monitoring PrintDrill on Docker Desktop
 
+For daily use of the complete installed lab, see the [single start and stop script](../OPERATIONS.md). The component-specific steps below cover setup and troubleshooting.
+
 This is the standalone Kubernetes monitoring stack for one Docker Desktop Linux node. It runs in the monitoring namespace. The earlier Compose stack on 3000 and 9090 has its own data. No Helm release, cluster reset, public ingress or cloud account is needed.
 
 ## 1. Check the prerequisites
